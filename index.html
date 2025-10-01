@@ -1,0 +1,1830 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Inventarios - Constructoras Bolivia</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .sidebar-transition {
+            transition: transform 0.3s ease-in-out;
+        }
+        .modal-backdrop {
+            backdrop-filter: blur(4px);
+        }
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .card-shadow {
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+        .table-header {
+            background: linear-gradient(90deg, #4f46e5 0%, #7c3aed 100%);
+        }
+        .btn-primary {
+            background: linear-gradient(45deg, #4f46e5, #7c3aed);
+            transition: all 0.3s ease;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+        .stats-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+            border-left: 4px solid #4f46e5;
+        }
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+        }
+        .print-only { display: none; }
+    </style>
+</head>
+<body class="bg-gray-50 font-sans">
+    <!-- Header -->
+    <header class="gradient-bg text-white shadow-lg">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                    <button id="sidebarToggle" class="md:hidden">
+                        <i class="fas fa-bars text-xl"></i>
+                    </button>
+                    <img src="https://placehold.co/50x50" alt="Logo of a Bolivian construction company with hard hat and building silhouette" class="rounded-full">
+                    <div>
+                        <h1 class="text-2xl font-bold">CONSTRUCTORA BOLIVIA</h1>
+                        <p class="text-sm opacity-90">Sistema de Inventarios y Gestión</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div class="text-right">
+                        <p class="text-sm">Usuario: Admin</p>
+                        <p class="text-xs opacity-75" id="currentDate"></p>
+                    </div>
+                    <img src="https://placehold.co/40x40" alt="Professional avatar of admin user with business attire" class="rounded-full border-2 border-white">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div class="flex">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="sidebar-transition bg-white shadow-lg w-64 min-h-screen fixed md:relative z-20 md:z-0 transform -translate-x-full md:translate-x-0">
+            <nav class="p-4">
+                <ul class="space-y-2">
+                    <li><button onclick="showModule('dashboard')" class="w-full text-left p-3 rounded-lg hover:bg-indigo-50 transition-colors duration-200 flex items-center space-x-3">
+                        <i class="fas fa-tachometer-alt text-indigo-600"></i><span>Dashboard</span></button></li>
+                    <li><button onclick="showModule('inventory')" class="w-full text-left p-3 rounded-lg hover:bg-indigo-50 transition-colors duration-200 flex items-center space-x-3">
+                        <i class="fas fa-boxes text-indigo-600"></i><span>Inventario</span></button></li>
+                    <li><button onclick="showModule('projects')" class="w-full text-left p-3 rounded-lg hover:bg-indigo-50 transition-colors duration-200 flex items-center space-x-3">
+                        <i class="fas fa-project-diagram text-indigo-600"></i><span>Proyectos</span></button></li>
+                    <li><button onclick="showModule('kardex')" class="w-full text-left p-3 rounded-lg hover:bg-indigo-50 transition-colors duration-200 flex items-center space-x-3">
+                        <i class="fas fa-clipboard-list text-indigo-600"></i><span>Kardex</span></button></li>
+                    <li><button onclick="showModule('company')" class="w-full text-left p-3 rounded-lg hover:bg-indigo-50 transition-colors duration-200 flex items-center space-x-3">
+                        <i class="fas fa-building text-indigo-600"></i><span>Empresa</span></button></li>
+                    <li><button onclick="showModule('reports')" class="w-full text-left p-3 rounded-lg hover:bg-indigo-50 transition-colors duration-200 flex items-center space-x-3">
+                        <i class="fas fa-chart-bar text-indigo-600"></i><span>Reportes</span></button></li>
+                </ul>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 p-6">
+            <!-- Dashboard Module -->
+            <div id="dashboard" class="module">
+                <h2 class="text-3xl font-bold text-gray-800 mb-6">Dashboard</h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                    <div class="stats-card p-6 rounded-lg card-shadow">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-600">Total Materiales</p>
+                                <p class="text-2xl font-bold text-gray-800" id="totalMaterials">0</p>
+                            </div>
+                            <i class="fas fa-boxes text-3xl text-indigo-600"></i>
+                        </div>
+                    </div>
+                    
+                    <div class="stats-card p-6 rounded-lg card-shadow">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-600">Valor Inventario</p>
+                                <p class="text-2xl font-bold text-gray-800" id="totalValue">Bs. 0</p>
+                            </div>
+                            <i class="fas fa-dollar-sign text-3xl text-green-600"></i>
+                        </div>
+                    </div>
+                    
+                    <div class="stats-card p-6 rounded-lg card-shadow">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-600">Proyectos Activos</p>
+                                <p class="text-2xl font-bold text-gray-800" id="activeProjects">0</p>
+                            </div>
+                            <i class="fas fa-project-diagram text-3xl text-blue-600"></i>
+                        </div>
+                    </div>
+                    
+                    <div class="stats-card p-6 rounded-lg card-shadow">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-gray-600">Stock Bajo</p>
+                                <p class="text-2xl font-bold text-gray-800" id="lowStock">0</p>
+                            </div>
+                            <i class="fas fa-exclamation-triangle text-3xl text-red-600"></i>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg card-shadow p-6 mb-6">
+                    <h3 class="text-xl font-semibold mb-4">Resumen de Movimientos Recientes</h3>
+                    <div class="overflow-x-auto">
+                        <table class="w-full table-auto">
+                            <thead class="table-header text-white">
+                                <tr>
+                                    <th class="px-4 py-2 text-left">Fecha</th>
+                                    <th class="px-4 py-2 text-left">Material</th>
+                                    <th class="px-4 py-2 text-left">Tipo</th>
+                                    <th class="px-4 py-2 text-left">Cantidad</th>
+                                    <th class="px-4 py-2 text-left">Proyecto</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recentMovements">
+                                <tr>
+                                    <td colspan="5" class="text-center py-4 text-gray-500">No hay movimientos registrados</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Inventory Module -->
+            <div id="inventory" class="module hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-3xl font-bold text-gray-800">Inventario</h2>
+                    <div class="flex space-x-2">
+                        <button onclick="openMaterialModal()" class="btn-primary text-white px-6 py-2 rounded-lg font-semibold hover:shadow-lg transition-all duration-200">
+                            <i class="fas fa-plus mr-2"></i>Nuevo Material
+                        </button>
+                        <button onclick="openBulkModal()" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-semibold transition-colors duration-200">
+                            <i class="fas fa-upload mr-2"></i>Carga Masiva
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg card-shadow">
+                    <div class="p-6">
+                        <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-4">
+                            <div class="flex items-center space-x-4 mb-4 md:mb-0">
+                                <input type="text" id="searchMaterials" placeholder="Buscar materiales..." class="border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                                <select id="categoryFilter" class="border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                                    <option value="">Todas las categorías</option>
+                                    <option value="Cemento">Cemento</option>
+                                    <option value="Hierro">Hierro</option>
+                                    <option value="Agregados">Agregados</option>
+                                    <option value="Herramientas">Herramientas</option>
+                                    <option value="Otros">Otros</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="overflow-x-auto">
+                            <table class="w-full table-auto">
+                                <thead class="table-header text-white">
+                                    <tr>
+                                        <th class="px-4 py-3 text-left">Código</th>
+                                        <th class="px-4 py-3 text-left">Material</th>
+                                        <th class="px-4 py-3 text-left">Categoría</th>
+                                        <th class="px-4 py-3 text-left">Unidad</th>
+                                        <th class="px-4 py-3 text-left">Stock</th>
+                                        <th class="px-4 py-3 text-left">Precio Promedio</th>
+                                        <th class="px-4 py-3 text-left">Valor Total</th>
+                                        <th class="px-4 py-3 text-left">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="inventoryTable">
+                                    <tr>
+                                        <td colspan="8" class="text-center py-4 text-gray-500">No hay materiales registrados</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Projects Module -->
+            <div id="projects" class="module hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-3xl font-bold text-gray-800">Proyectos</h2>
+                    <button onclick="openProjectModal()" class="btn-primary text-white px-6 py-2 rounded-lg font-semibold hover:shadow-lg transition-all duration-200">
+                        <i class="fas fa-plus mr-2"></i>Nuevo Proyecto
+                    </button>
+                </div>
+
+                <div class="bg-white rounded-lg card-shadow">
+                    <div class="p-6">
+                        <div class="overflow-x-auto">
+                            <table class="w-full table-auto">
+                                <thead class="table-header text-white">
+                                    <tr>
+                                        <th class="px-4 py-3 text-left">Código</th>
+                                        <th class="px-4 py-3 text-left">Nombre</th>
+                                        <th class="px-4 py-3 text-left">Cliente</th>
+                                        <th class="px-4 py-3 text-left">Ubicación</th>
+                                        <th class="px-4 py-3 text-left">Fecha Inicio</th>
+                                        <th class="px-4 py-3 text-left">Estado</th>
+                                        <th class="px-4 py-3 text-left">Presupuesto</th>
+                                        <th class="px-4 py-3 text-left">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="projectsTable">
+                                    <tr>
+                                        <td colspan="8" class="text-center py-4 text-gray-500">No hay proyectos registrados</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kardex Module -->
+            <div id="kardex" class="module hidden">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-3xl font-bold text-gray-800">Kardex</h2>
+                    <div class="flex space-x-2">
+                        <button onclick="openMovementModal()" class="btn-primary text-white px-6 py-2 rounded-lg font-semibold hover:shadow-lg transition-all duration-200">
+                            <i class="fas fa-plus mr-2"></i>Nuevo Movimiento
+                        </button>
+                        <button onclick="exportKardex()" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-semibold transition-colors duration-200">
+                            <i class="fas fa-file-excel mr-2"></i>Exportar
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg card-shadow mb-6">
+                    <div class="p-6">
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <select id="kardexMaterial" class="border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                                <option value="">Seleccionar material</option>
+                            </select>
+                            <input type="date" id="kardexDateFrom" class="border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                            <input type="date" id="kardexDateTo" class="border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                            <button onclick="filterKardex()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-semibold transition-colors duration-200">
+                                <i class="fas fa-search mr-2"></i>Filtrar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-lg card-shadow">
+                    <div class="p-6">
+                        <div class="overflow-x-auto">
+                            <table class="w-full table-auto">
+                                <thead class="table-header text-white">
+                                    <tr>
+                                        <th class="px-4 py-3 text-left">Fecha</th>
+                                        <th class="px-4 py-3 text-left">Material</th>
+                                        <th class="px-4 py-3 text-left">Tipo</th>
+                                        <th class="px-4 py-3 text-left">Documento</th>
+                                        <th class="px-4 py-3 text-left">Entrada</th>
+                                        <th class="px-4 py-3 text-left">Salida</th>
+                                        <th class="px-4 py-3 text-left">Saldo</th>
+                                        <th class="px-4 py-3 text-left">Precio Unit.</th>
+                                        <th class="px-4 py-3 text-left">Valor Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="kardexTable">
+                                    <tr>
+                                        <td colspan="9" class="text-center py-4 text-gray-500">No hay movimientos registrados</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Company Module -->
+            <div id="company" class="module hidden">
+                <h2 class="text-3xl font-bold text-gray-800 mb-6">Datos de la Empresa</h2>
+                
+                <div class="bg-white rounded-lg card-shadow p-6">
+                    <form id="companyForm" class="space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Razón Social</label>
+                                <input type="text" id="companyName" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="Nombre de la empresa">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">NIT</label>
+                                <input type="text" id="companyNIT" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="Número de NIT">
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Dirección</label>
+                                <textarea id="companyAddress" rows="3" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="Dirección completa"></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Ciudad</label>
+                                <select id="companyCity" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                                    <option value="">Seleccionar ciudad</option>
+                                    <option value="La Paz">La Paz</option>
+                                    <option value="Santa Cruz">Santa Cruz</option>
+                                    <option value="Cochabamba">Cochabamba</option>
+                                    <option value="Oruro">Oruro</option>
+                                    <option value="Potosí">Potosí</option>
+                                    <option value="Tarija">Tarija</option>
+                                    <option value="Sucre">Sucre</option>
+                                    <option value="Trinidad">Trinidad</option>
+                                    <option value="Cobija">Cobija</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Teléfono</label>
+                                <input type="tel" id="companyPhone" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="Número de teléfono">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+                                <input type="email" id="companyEmail" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="Correo electrónico">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Sitio Web</label>
+                                <input type="url" id="companyWebsite" class="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="www.empresa.com">
+                            </div>
+                        </div>
+                        
+                        <div class="flex justify-end">
+                            <button type="submit" class="btn-primary text-white px-8 py-2 rounded-lg font-semibold hover:shadow-lg transition-all duration-200">
+                                <i class="fas fa-save mr-2"></i>Guardar Datos
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Reports Module -->
+            <div id="reports" class="module hidden">
+                <h2 class="text-3xl font-bold text-gray-800 mb-6">Reportes</h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div class="bg-white rounded-lg card-shadow p-6">
+                        <div class="text-center">
+                            <i class="fas fa-boxes text-4xl text-indigo-600 mb-4"></i>
+                            <h3 class="text-xl font-semibold mb-2">Reporte de Inventario</h3>
+                            <p class="text-gray-600 mb-4">Estado actual del inventario con valorización</p>
+                            <div class="space-y-2">
+                                <button onclick="generateInventoryReport('pdf')" class="w-full bg-red-600 hover:bg-red-700 text-white py-2 px-4 rounded-lg transition-colors duration-200">
+                                    <i class="fas fa-file-pdf mr-2"></i>Generar PDF
+                                </button>
+                                <button onclick="generateInventoryReport('excel')" class="w-full bg-green-600 hover:bg-green-700 text-white py-2 px-4 rounded-lg transition-colors duration-200">
+                                    <i class="fas fa-file-excel mr-2"></i>Generar Excel
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-lg card-shadow p-6">
+                        <div class="text-center">
+                            <i class="fas fa-clipboard-list text-4xl text-green-600 mb-4"></i>
+                            <h3 class="text-xl font-semibold mb-2">Reporte Kardex</h3>
+                            <p class="text-gray-600 mb-4">Movimientos detallados por material</p>
+                            <div class="space-y-2">
+                                <button onclick="generateKardexReport('pdf')" class="w-full bg-red-600 hover:bg-red-700 text-white py-2 px-4 rounded-lg transition-colors duration-200">
+                                    <i class="fas fa-file-pdf mr-2"></i>Generar PDF
+                                </button>
+                                <button onclick="generateKardexReport('excel')" class="w-full bg-green-600 hover:bg-green-700 text-white py-2 px-4 rounded-lg transition-colors duration-200">
+                                    <i class="fas fa-file-excel mr-2"></i>Generar Excel
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-lg card-shadow p-6">
+                        <div class="text-center">
+                            <i class="fas fa-project-diagram text-4xl text-blue-600 mb-4"></i>
+                            <h3 class="text-xl font-semibold mb-2">Reporte de Proyectos</h3>
+                            <p class="text-gray-600 mb-4">Estado y consumo por proyecto</p>
+                            <div class="space-y-2">
+                                <button onclick="generateProjectsReport('pdf')" class="w-full bg-red-600 hover:bg-red-700 text-white py-2 px-4 rounded-lg transition-colors duration-200">
+                                    <i class="fas fa-file-pdf mr-2"></i>Generar PDF
+                                </button>
+                                <button onclick="generateProjectsReport('excel')" class="w-full bg-green-600 hover:bg-green-700 text-white py-2 px-4 rounded-lg transition-colors duration-200">
+                                    <i class="fas fa-file-excel mr-2"></i>Generar Excel
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <!-- Material Modal -->
+    <div id="materialModal" class="fixed inset-0 bg-black bg-opacity-50 modal-backdrop hidden z-50">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg w-full max-w-2xl">
+                <div class="flex items-center justify-between p-6 border-b">
+                    <h3 class="text-xl font-semibold" id="materialModalTitle">Nuevo Material</h3>
+                    <button onclick="closeMaterialModal()" class="text-gray-400 hover:text-gray-600">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+                <form id="materialForm" class="p-6 space-y-4">
+                    <input type="hidden" id="materialId">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Código</label>
+                            <input type="text" id="materialCode" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
+                            <input type="text" id="materialName" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Categoría</label>
+                            <select id="materialCategory" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                                <option value="">Seleccionar categoría</option>
+                                <option value="Cemento">Cemento</option>
+                                <option value="Hierro">Hierro</option>
+                                <option value="Agregados">Agregados</option>
+                                <option value="Herramientas">Herramientas</option>
+                                <option value="Otros">Otros</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Unidad</label>
+                            <select id="materialUnit" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                                <option value="">Seleccionar unidad</option>
+                                <option value="kg">Kilogramo (kg)</option>
+                                <option value="tn">Tonelada (tn)</option>
+                                <option value="m3">Metro cúbico (m³)</option>
+                                <option value="m2">Metro cuadrado (m²)</option>
+                                <option value="ml">Metro lineal (ml)</option>
+                                <option value="pza">Pieza (pza)</option>
+                                <option value="bolsa">Bolsa</option>
+                                <option value="galón">Galón</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Stock Inicial</label>
+                            <input type="number" id="materialStock" step="0.01" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Precio Inicial (Bs.)</label>
+                            <input type="number" id="materialPrice" step="0.01" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
+                        <textarea id="materialDescription" rows="3" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"></textarea>
+                    </div>
+                    <div class="flex justify-end space-x-4 pt-4">
+                        <button type="button" onclick="closeMaterialModal()" class="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors duration-200">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="btn-primary text-white px-6 py-2 rounded-lg hover:shadow-lg transition-all duration-200">
+                            Guardar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bulk Upload Modal -->
+    <div id="bulkModal" class="fixed inset-0 bg-black bg-opacity-50 modal-backdrop hidden z-50">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg w-full max-w-4xl">
+                <div class="flex items-center justify-between p-6 border-b">
+                    <h3 class="text-xl font-semibold">Carga Masiva de Materiales</h3>
+                    <button onclick="closeBulkModal()" class="text-gray-400 hover:text-gray-600">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+                <div class="p-6">
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Archivo CSV/Excel</label>
+                        <input type="file" id="bulkFile" accept=".csv,.xlsx,.xls" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                        <p class="text-sm text-gray-600 mt-2">Formato: Código, Nombre, Categoría, Unidad, Stock, Precio, Descripción</p>
+                    </div>
+                    <div class="mb-6">
+                        <h4 class="font-medium mb-2">O agregar manualmente:</h4>
+                        <textarea id="bulkText" rows="10" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="Ejemplo:
+MAT001,Cemento Portland,Cemento,bolsa,100,25.50,Cemento para construcción
+MAT002,Hierro 12mm,Hierro,kg,500,8.75,Varilla de hierro corrugado"></textarea>
+                    </div>
+                    <div class="flex justify-end space-x-4">
+                        <button onclick="closeBulkModal()" class="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors duration-200">
+                            Cancelar
+                        </button>
+                        <button onclick="processBulkData()" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg transition-colors duration-200">
+                            Procesar Datos
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Project Modal -->
+    <div id="projectModal" class="fixed inset-0 bg-black bg-opacity-50 modal-backdrop hidden z-50">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg w-full max-w-2xl">
+                <div class="flex items-center justify-between p-6 border-b">
+                    <h3 class="text-xl font-semibold" id="projectModalTitle">Nuevo Proyecto</h3>
+                    <button onclick="closeProjectModal()" class="text-gray-400 hover:text-gray-600">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+                <form id="projectForm" class="p-6 space-y-4">
+                    <input type="hidden" id="projectId">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Código</label>
+                            <input type="text" id="projectCode" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
+                            <input type="text" id="projectName" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Cliente</label>
+                            <input type="text" id="projectClient" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Ubicación</label>
+                            <input type="text" id="projectLocation" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Fecha Inicio</label>
+                            <input type="date" id="projectStartDate" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Estado</label>
+                            <select id="projectStatus" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                                <option value="Activo">Activo</option>
+                                <option value="En Pausa">En Pausa</option>
+                                <option value="Finalizado">Finalizado</option>
+                                <option value="Cancelado">Cancelado</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Presupuesto (Bs.)</label>
+                        <input type="number" id="projectBudget" step="0.01" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
+                        <textarea id="projectDescription" rows="3" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"></textarea>
+                    </div>
+                    <div class="flex justify-end space-x-4 pt-4">
+                        <button type="button" onclick="closeProjectModal()" class="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors duration-200">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="btn-primary text-white px-6 py-2 rounded-lg hover:shadow-lg transition-all duration-200">
+                            Guardar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Movement Modal -->
+    <div id="movementModal" class="fixed inset-0 bg-black bg-opacity-50 modal-backdrop hidden z-50">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg w-full max-w-2xl">
+                <div class="flex items-center justify-between p-6 border-b">
+                    <h3 class="text-xl font-semibold">Nuevo Movimiento</h3>
+                    <button onclick="closeMovementModal()" class="text-gray-400 hover:text-gray-600">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+                <form id="movementForm" class="p-6 space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Fecha</label>
+                            <input type="date" id="movementDate" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Tipo</label>
+                            <select id="movementType" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                                <option value="">Seleccionar tipo</option>
+                                <option value="Entrada">Entrada</option>
+                                <option value="Salida">Salida</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Material</label>
+                            <select id="movementMaterial" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                                <option value="">Seleccionar material</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Cantidad</label>
+                            <input type="number" id="movementQuantity" step="0.01" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" required>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Precio Unitario (Bs.)</label>
+                            <input type="number" id="movementPrice" step="0.01" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Proyecto (Opcional)</label>
+                            <select id="movementProject" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                                <option value="">Sin proyecto</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Documento</label>
+                        <input type="text" id="movementDocument" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="Número de factura, recibo, etc.">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Observaciones</label>
+                        <textarea id="movementObservations" rows="3" class="w-full border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:border-transparent"></textarea>
+                    </div>
+                    <div class="flex justify-end space-x-4 pt-4">
+                        <button type="button" onclick="closeMovementModal()" class="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors duration-200">
+                            Cancelar
+                        </button>
+                        <button type="submit" class="btn-primary text-white px-6 py-2 rounded-lg hover:shadow-lg transition-all duration-200">
+                            Guardar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let materials = JSON.parse(localStorage.getItem('materials') || '[]');
+        let projects = JSON.parse(localStorage.getItem('projects') || '[]');
+        let movements = JSON.parse(localStorage.getItem('movements') || '[]');
+        let companyData = JSON.parse(localStorage.getItem('companyData') || '{}');
+        let currentEditingMaterial = null;
+        let currentEditingProject = null;
+
+        // Initialize application
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeApp();
+            updateCurrentDate();
+            loadCompanyData();
+            updateDashboard();
+        });
+
+        function initializeApp() {
+            // Add sample data if empty
+            if (materials.length === 0) {
+                addSampleData();
+            }
+            
+            // Set default dates
+            const today = new Date().toISOString().split('T')[0];
+            const dateInputs = ['movementDate', 'kardexDateFrom', 'kardexDateTo'];
+            dateInputs.forEach(id => {
+                const element = document.getElementById(id);
+                if (element) element.value = today;
+            });
+
+            // Initialize module visibility
+            showModule('dashboard');
+        }
+
+        function addSampleData() {
+            const sampleMaterials = [
+                {
+                    id: Date.now() + 1,
+                    code: 'CEM001',
+                    name: 'Cemento Portland IP-30',
+                    category: 'Cemento',
+                    unit: 'bolsa',
+                    stock: 200,
+                    averagePrice: 28.50,
+                    totalValue: 5700,
+                    description: 'Cemento Portland para uso general en construcción'
+                },
+                {
+                    id: Date.now() + 2,
+                    code: 'HIE001',
+                    name: 'Hierro corrugado 12mm',
+                    category: 'Hierro',
+                    unit: 'kg',
+                    stock: 1500,
+                    averagePrice: 9.25,
+                    totalValue: 13875,
+                    description: 'Varilla de hierro corrugado de 12mm de diámetro'
+                },
+                {
+                    id: Date.now() + 3,
+                    code: 'AGR001',
+                    name: 'Arena fina',
+                    category: 'Agregados',
+                    unit: 'm3',
+                    stock: 50,
+                    averagePrice: 85.00,
+                    totalValue: 4250,
+                    description: 'Arena fina para mortero y acabados'
+                }
+            ];
+
+            const sampleProjects = [
+                {
+                    id: Date.now() + 1,
+                    code: 'PRY001',
+                    name: 'Edificio Residencial San Miguel',
+                    client: 'Constructora ABC',
+                    location: 'Zona San Miguel, La Paz',
+                    startDate: '2024-01-15',
+                    status: 'Activo',
+                    budget: 250000,
+                    description: 'Edificio de 8 pisos con departamentos'
+                }
+            ];
+
+            materials = sampleMaterials;
+            projects = sampleProjects;
+            
+            // Add initial stock movements
+            sampleMaterials.forEach(material => {
+                if (material.stock > 0) {
+                    movements.push({
+                        id: Date.now() + Math.random(),
+                        date: '2024-01-01',
+                        materialId: material.id,
+                        type: 'Entrada',
+                        quantity: material.stock,
+                        price: material.averagePrice,
+                        balance: material.stock,
+                        document: 'INV-INICIAL-001',
+                        observations: 'Inventario inicial',
+                        projectId: null
+                    });
+                }
+            });
+
+            saveData();
+        }
+
+        function saveData() {
+            localStorage.setItem('materials', JSON.stringify(materials));
+            localStorage.setItem('projects', JSON.stringify(projects));
+            localStorage.setItem('movements', JSON.stringify(movements));
+            localStorage.setItem('companyData', JSON.stringify(companyData));
+        }
+
+        function updateCurrentDate() {
+            const now = new Date();
+            const dateString = now.toLocaleDateString('es-BO', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+            });
+            document.getElementById('currentDate').textContent = dateString;
+        }
+
+        // Module navigation
+        function showModule(moduleName) {
+            // Hide all modules
+            document.querySelectorAll('.module').forEach(module => {
+                module.classList.add('hidden');
+            });
+            
+            // Show selected module
+            document.getElementById(moduleName).classList.remove('hidden');
+            
+            // Update module content based on selection
+            switch(moduleName) {
+                case 'dashboard':
+                    updateDashboard();
+                    break;
+                case 'inventory':
+                    updateInventoryTable();
+                    break;
+                case 'projects':
+                    updateProjectsTable();
+                    break;
+                case 'kardex':
+                    updateKardexTable();
+                    populateKardexMaterialSelect();
+                    break;
+                case 'company':
+                    loadCompanyData();
+                    break;
+                case 'reports':
+                    break;
+            }
+        }
+
+        // Sidebar toggle
+        document.getElementById('sidebarToggle').addEventListener('click', function() {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.toggle('-translate-x-full');
+        });
+
+        // Dashboard functions
+        function updateDashboard() {
+            const totalMaterials = materials.length;
+            const totalValue = materials.reduce((sum, material) => sum + (material.totalValue || 0), 0);
+            const activeProjects = projects.filter(project => project.status === 'Activo').length;
+            const lowStock = materials.filter(material => material.stock < 10).length;
+
+            document.getElementById('totalMaterials').textContent = totalMaterials;
+            document.getElementById('totalValue').textContent = `Bs. ${totalValue.toFixed(2)}`;
+            document.getElementById('activeProjects').textContent = activeProjects;
+            document.getElementById('lowStock').textContent = lowStock;
+
+            updateRecentMovements();
+        }
+
+        function updateRecentMovements() {
+            const recentMovements = movements
+                .sort((a, b) => new Date(b.date) - new Date(a.date))
+                .slice(0, 10);
+
+            const tbody = document.getElementById('recentMovements');
+            
+            if (recentMovements.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center py-4 text-gray-500">No hay movimientos registrados</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = recentMovements.map(movement => {
+                const material = materials.find(m => m.id === movement.materialId);
+                const project = projects.find(p => p.id === movement.projectId);
+                return `
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="px-4 py-3">${formatDate(movement.date)}</td>
+                        <td class="px-4 py-3">${material ? material.name : 'Material eliminado'}</td>
+                        <td class="px-4 py-3">
+                            <span class="px-2 py-1 rounded-full text-xs ${movement.type === 'Entrada' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                                ${movement.type}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3">${movement.quantity}</td>
+                        <td class="px-4 py-3">${project ? project.name : 'Sin proyecto'}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Material functions
+        function updateInventoryTable() {
+            const searchTerm = document.getElementById('searchMaterials')?.value.toLowerCase() || '';
+            const categoryFilter = document.getElementById('categoryFilter')?.value || '';
+
+            let filteredMaterials = materials.filter(material => {
+                const matchesSearch = material.name.toLowerCase().includes(searchTerm) || 
+                                    material.code.toLowerCase().includes(searchTerm);
+                const matchesCategory = !categoryFilter || material.category === categoryFilter;
+                return matchesSearch && matchesCategory;
+            });
+
+            const tbody = document.getElementById('inventoryTable');
+            
+            if (filteredMaterials.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-gray-500">No hay materiales que mostrar</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filteredMaterials.map(material => `
+                <tr class="border-b hover:bg-gray-50">
+                    <td class="px-4 py-3 font-medium">${material.code}</td>
+                    <td class="px-4 py-3">${material.name}</td>
+                    <td class="px-4 py-3">
+                        <span class="px-2 py-1 rounded-full text-xs bg-blue-100 text-blue-800">
+                            ${material.category}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3">${material.unit}</td>
+                    <td class="px-4 py-3 ${material.stock < 10 ? 'text-red-600 font-semibold' : ''}">${material.stock}</td>
+                    <td class="px-4 py-3">Bs. ${material.averagePrice.toFixed(2)}</td>
+                    <td class="px-4 py-3 font-semibold">Bs. ${material.totalValue.toFixed(2)}</td>
+                    <td class="px-4 py-3">
+                        <div class="flex space-x-2">
+                            <button onclick="editMaterial(${material.id})" class="text-indigo-600 hover:text-indigo-800">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button onclick="deleteMaterial(${material.id})" class="text-red-600 hover:text-red-800">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function openMaterialModal(materialId = null) {
+            currentEditingMaterial = materialId;
+            const modal = document.getElementById('materialModal');
+            const form = document.getElementById('materialForm');
+            const title = document.getElementById('materialModalTitle');
+
+            if (materialId) {
+                const material = materials.find(m => m.id === materialId);
+                title.textContent = 'Editar Material';
+                document.getElementById('materialId').value = material.id;
+                document.getElementById('materialCode').value = material.code;
+                document.getElementById('materialName').value = material.name;
+                document.getElementById('materialCategory').value = material.category;
+                document.getElementById('materialUnit').value = material.unit;
+                document.getElementById('materialStock').value = material.stock;
+                document.getElementById('materialPrice').value = material.averagePrice;
+                document.getElementById('materialDescription').value = material.description || '';
+            } else {
+                title.textContent = 'Nuevo Material';
+                form.reset();
+                document.getElementById('materialId').value = '';
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeMaterialModal() {
+            document.getElementById('materialModal').classList.add('hidden');
+            document.getElementById('materialForm').reset();
+            currentEditingMaterial = null;
+        }
+
+        document.getElementById('materialForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const materialData = {
+                code: formData.get('materialCode') || document.getElementById('materialCode').value,
+                name: formData.get('materialName') || document.getElementById('materialName').value,
+                category: formData.get('materialCategory') || document.getElementById('materialCategory').value,
+                unit: formData.get('materialUnit') || document.getElementById('materialUnit').value,
+                stock: parseFloat(document.getElementById('materialStock').value) || 0,
+                averagePrice: parseFloat(document.getElementById('materialPrice').value) || 0,
+                description: document.getElementById('materialDescription').value || ''
+            };
+
+            // Validate required fields
+            if (!materialData.code || !materialData.name || !materialData.category || !materialData.unit) {
+                alert('Por favor complete todos los campos requeridos');
+                return;
+            }
+
+            if (currentEditingMaterial) {
+                // Edit existing material
+                const materialIndex = materials.findIndex(m => m.id === currentEditingMaterial);
+                const oldStock = materials[materialIndex].stock;
+                const oldPrice = materials[materialIndex].averagePrice;
+                
+                materials[materialIndex] = {
+                    ...materials[materialIndex],
+                    ...materialData,
+                    totalValue: materialData.stock * materialData.averagePrice
+                };
+
+                // If stock or price changed, add movement
+                if (oldStock !== materialData.stock || oldPrice !== materialData.averagePrice) {
+                    const stockDiff = materialData.stock - oldStock;
+                    if (stockDiff !== 0) {
+                        movements.push({
+                            id: Date.now() + Math.random(),
+                            date: new Date().toISOString().split('T')[0],
+                            materialId: currentEditingMaterial,
+                            type: stockDiff > 0 ? 'Entrada' : 'Salida',
+                            quantity: Math.abs(stockDiff),
+                            price: materialData.averagePrice,
+                            balance: materialData.stock,
+                            document: 'AJUSTE-' + Date.now(),
+                            observations: 'Ajuste por edición',
+                            projectId: null
+                        });
+                    }
+                }
+            } else {
+                // Add new material
+                const newMaterial = {
+                    id: Date.now(),
+                    ...materialData,
+                    totalValue: materialData.stock * materialData.averagePrice
+                };
+                materials.push(newMaterial);
+
+                // Add initial stock movement if there's stock
+                if (materialData.stock > 0) {
+                    movements.push({
+                        id: Date.now() + Math.random(),
+                        date: new Date().toISOString().split('T')[0],
+                        materialId: newMaterial.id,
+                        type: 'Entrada',
+                        quantity: materialData.stock,
+                        price: materialData.averagePrice,
+                        balance: materialData.stock,
+                        document: 'INICIAL-' + Date.now(),
+                        observations: 'Inventario inicial',
+                        projectId: null
+                    });
+                }
+            }
+
+            saveData();
+            updateInventoryTable();
+            updateDashboard();
+            closeMaterialModal();
+            alert('Material guardado correctamente');
+        });
+
+        function editMaterial(id) {
+            openMaterialModal(id);
+        }
+
+        function deleteMaterial(id) {
+            if (confirm('¿Está seguro de eliminar este material? Se eliminarán también todos sus movimientos.')) {
+                materials = materials.filter(m => m.id !== id);
+                movements = movements.filter(m => m.materialId !== id);
+                saveData();
+                updateInventoryTable();
+                updateDashboard();
+                alert('Material eliminado correctamente');
+            }
+        }
+
+        // Search and filter functions
+        document.getElementById('searchMaterials')?.addEventListener('input', updateInventoryTable);
+        document.getElementById('categoryFilter')?.addEventListener('change', updateInventoryTable);
+
+        // Bulk upload functions
+        function openBulkModal() {
+            document.getElementById('bulkModal').classList.remove('hidden');
+        }
+
+        function closeBulkModal() {
+            document.getElementById('bulkModal').classList.add('hidden');
+            document.getElementById('bulkFile').value = '';
+            document.getElementById('bulkText').value = '';
+        }
+
+        function processBulkData() {
+            const fileInput = document.getElementById('bulkFile');
+            const textInput = document.getElementById('bulkText');
+
+            if (fileInput.files.length > 0) {
+                const file = fileInput.files[0];
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const data = e.target.result;
+                    parseBulkData(data);
+                };
+                reader.readAsText(file);
+            } else if (textInput.value.trim()) {
+                parseBulkData(textInput.value);
+            } else {
+                alert('Por favor seleccione un archivo o ingrese datos manualmente');
+            }
+        }
+
+        function parseBulkData(data) {
+            const lines = data.trim().split('\n');
+            let processedCount = 0;
+            let errorCount = 0;
+
+            lines.forEach((line, index) => {
+                const columns = line.split(',').map(col => col.trim());
+                
+                if (columns.length >= 6) {
+                    try {
+                        const materialData = {
+                            id: Date.now() + index,
+                            code: columns[0],
+                            name: columns[1],
+                            category: columns[2],
+                            unit: columns[3],
+                            stock: parseFloat(columns[4]) || 0,
+                            averagePrice: parseFloat(columns[5]) || 0,
+                            description: columns[6] || '',
+                            totalValue: (parseFloat(columns[4]) || 0) * (parseFloat(columns[5]) || 0)
+                        };
+
+                        // Validate required fields
+                        if (materialData.code && materialData.name && materialData.category && materialData.unit) {
+                            materials.push(materialData);
+
+                            // Add initial stock movement
+                            if (materialData.stock > 0) {
+                                movements.push({
+                                    id: Date.now() + Math.random() + index,
+                                    date: new Date().toISOString().split('T')[0],
+                                    materialId: materialData.id,
+                                    type: 'Entrada',
+                                    quantity: materialData.stock,
+                                    price: materialData.averagePrice,
+                                    balance: materialData.stock,
+                                    document: 'BULK-' + Date.now(),
+                                    observations: 'Carga masiva',
+                                    projectId: null
+                                });
+                            }
+
+                            processedCount++;
+                        } else {
+                            errorCount++;
+                        }
+                    } catch (error) {
+                        errorCount++;
+                    }
+                } else {
+                    errorCount++;
+                }
+            });
+
+            saveData();
+            updateInventoryTable();
+            updateDashboard();
+            closeBulkModal();
+            
+            alert(`Proceso completado:\n- Materiales procesados: ${processedCount}\n- Errores: ${errorCount}`);
+        }
+
+        // Project functions
+        function updateProjectsTable() {
+            const tbody = document.getElementById('projectsTable');
+            
+            if (projects.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="text-center py-4 text-gray-500">No hay proyectos registrados</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = projects.map(project => `
+                <tr class="border-b hover:bg-gray-50">
+                    <td class="px-4 py-3 font-medium">${project.code}</td>
+                    <td class="px-4 py-3">${project.name}</td>
+                    <td class="px-4 py-3">${project.client}</td>
+                    <td class="px-4 py-3">${project.location}</td>
+                    <td class="px-4 py-3">${formatDate(project.startDate)}</td>
+                    <td class="px-4 py-3">
+                        <span class="px-2 py-1 rounded-full text-xs ${getStatusColor(project.status)}">
+                            ${project.status}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3 font-semibold">Bs. ${project.budget.toFixed(2)}</td>
+                    <td class="px-4 py-3">
+                        <div class="flex space-x-2">
+                            <button onclick="editProject(${project.id})" class="text-indigo-600 hover:text-indigo-800">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button onclick="deleteProject(${project.id})" class="text-red-600 hover:text-red-800">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function getStatusColor(status) {
+            switch (status) {
+                case 'Activo': return 'bg-green-100 text-green-800';
+                case 'En Pausa': return 'bg-yellow-100 text-yellow-800';
+                case 'Finalizado': return 'bg-blue-100 text-blue-800';
+                case 'Cancelado': return 'bg-red-100 text-red-800';
+                default: return 'bg-gray-100 text-gray-800';
+            }
+        }
+
+        function openProjectModal(projectId = null) {
+            currentEditingProject = projectId;
+            const modal = document.getElementById('projectModal');
+            const form = document.getElementById('projectForm');
+            const title = document.getElementById('projectModalTitle');
+
+            if (projectId) {
+                const project = projects.find(p => p.id === projectId);
+                title.textContent = 'Editar Proyecto';
+                document.getElementById('projectId').value = project.id;
+                document.getElementById('projectCode').value = project.code;
+                document.getElementById('projectName').value = project.name;
+                document.getElementById('projectClient').value = project.client;
+                document.getElementById('projectLocation').value = project.location;
+                document.getElementById('projectStartDate').value = project.startDate;
+                document.getElementById('projectStatus').value = project.status;
+                document.getElementById('projectBudget').value = project.budget;
+                document.getElementById('projectDescription').value = project.description || '';
+            } else {
+                title.textContent = 'Nuevo Proyecto';
+                form.reset();
+                document.getElementById('projectId').value = '';
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        function closeProjectModal() {
+            document.getElementById('projectModal').classList.add('hidden');
+            document.getElementById('projectForm').reset();
+            currentEditingProject = null;
+        }
+
+        document.getElementById('projectForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const projectData = {
+                code: document.getElementById('projectCode').value,
+                name: document.getElementById('projectName').value,
+                client: document.getElementById('projectClient').value,
+                location: document.getElementById('projectLocation').value,
+                startDate: document.getElementById('projectStartDate').value,
+                status: document.getElementById('projectStatus').value,
+                budget: parseFloat(document.getElementById('projectBudget').value) || 0,
+                description: document.getElementById('projectDescription').value || ''
+            };
+
+            // Validate required fields
+            if (!projectData.code || !projectData.name || !projectData.client) {
+                alert('Por favor complete todos los campos requeridos');
+                return;
+            }
+
+            if (currentEditingProject) {
+                // Edit existing project
+                const projectIndex = projects.findIndex(p => p.id === currentEditingProject);
+                projects[projectIndex] = {
+                    ...projects[projectIndex],
+                    ...projectData
+                };
+            } else {
+                // Add new project
+                const newProject = {
+                    id: Date.now(),
+                    ...projectData
+                };
+                projects.push(newProject);
+            }
+
+            saveData();
+            updateProjectsTable();
+            updateDashboard();
+            closeProjectModal();
+            alert('Proyecto guardado correctamente');
+        });
+
+        function editProject(id) {
+            openProjectModal(id);
+        }
+
+        function deleteProject(id) {
+            if (confirm('¿Está seguro de eliminar este proyecto? Los movimientos asociados perderán la referencia al proyecto.')) {
+                projects = projects.filter(p => p.id !== id);
+                // Remove project reference from movements
+                movements.forEach(movement => {
+                    if (movement.projectId === id) {
+                        movement.projectId = null;
+                    }
+                });
+                saveData();
+                updateProjectsTable();
+                updateDashboard();
+                alert('Proyecto eliminado correctamente');
+            }
+        }
+
+        // Kardex functions
+        function updateKardexTable() {
+            const tbody = document.getElementById('kardexTable');
+            
+            if (movements.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-gray-500">No hay movimientos registrados</td></tr>';
+                return;
+            }
+
+            // Sort movements by date and material
+            const sortedMovements = movements.sort((a, b) => {
+                if (a.materialId === b.materialId) {
+                    return new Date(a.date) - new Date(b.date);
+                }
+                return a.materialId - b.materialId;
+            });
+
+            tbody.innerHTML = sortedMovements.map(movement => {
+                const material = materials.find(m => m.id === movement.materialId);
+                const project = projects.find(p => p.id === movement.projectId);
+                
+                return `
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="px-4 py-3">${formatDate(movement.date)}</td>
+                        <td class="px-4 py-3">${material ? material.name : 'Material eliminado'}</td>
+                        <td class="px-4 py-3">
+                            <span class="px-2 py-1 rounded-full text-xs ${movement.type === 'Entrada' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                                ${movement.type}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3">${movement.document || '-'}</td>
+                        <td class="px-4 py-3">${movement.type === 'Entrada' ? movement.quantity : '-'}</td>
+                        <td class="px-4 py-3">${movement.type === 'Salida' ? movement.quantity : '-'}</td>
+                        <td class="px-4 py-3 font-medium">${movement.balance}</td>
+                        <td class="px-4 py-3">Bs. ${movement.price.toFixed(2)}</td>
+                        <td class="px-4 py-3 font-semibold">Bs. ${(movement.quantity * movement.price).toFixed(2)}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function populateKardexMaterialSelect() {
+            const select = document.getElementById('kardexMaterial');
+            select.innerHTML = '<option value="">Todos los materiales</option>' + 
+                materials.map(material => `<option value="${material.id}">${material.name}</option>`).join('');
+        }
+
+        function filterKardex() {
+            const materialId = document.getElementById('kardexMaterial').value;
+            const dateFrom = document.getElementById('kardexDateFrom').value;
+            const dateTo = document.getElementById('kardexDateTo').value;
+
+            let filteredMovements = movements;
+
+            if (materialId) {
+                filteredMovements = filteredMovements.filter(m => m.materialId == materialId);
+            }
+
+            if (dateFrom) {
+                filteredMovements = filteredMovements.filter(m => m.date >= dateFrom);
+            }
+
+            if (dateTo) {
+                filteredMovements = filteredMovements.filter(m => m.date <= dateTo);
+            }
+
+            // Update table with filtered data
+            const tbody = document.getElementById('kardexTable');
+            
+            if (filteredMovements.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" class="text-center py-4 text-gray-500">No hay movimientos para los filtros seleccionados</td></tr>';
+                return;
+            }
+
+            // Sort movements by date and material
+            const sortedMovements = filteredMovements.sort((a, b) => {
+                if (a.materialId === b.materialId) {
+                    return new Date(a.date) - new Date(b.date);
+                }
+                return a.materialId - b.materialId;
+            });
+
+            tbody.innerHTML = sortedMovements.map(movement => {
+                const material = materials.find(m => m.id === movement.materialId);
+                
+                return `
+                    <tr class="border-b hover:bg-gray-50">
+                        <td class="px-4 py-3">${formatDate(movement.date)}</td>
+                        <td class="px-4 py-3">${material ? material.name : 'Material eliminado'}</td>
+                        <td class="px-4 py-3">
+                            <span class="px-2 py-1 rounded-full text-xs ${movement.type === 'Entrada' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}">
+                                ${movement.type}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3">${movement.document || '-'}</td>
+                        <td class="px-4 py-3">${movement.type === 'Entrada' ? movement.quantity : '-'}</td>
+                        <td class="px-4 py-3">${movement.type === 'Salida' ? movement.quantity : '-'}</td>
+                        <td class="px-4 py-3 font-medium">${movement.balance}</td>
+                        <td class="px-4 py-3">Bs. ${movement.price.toFixed(2)}</td>
+                        <td class="px-4 py-3 font-semibold">Bs. ${(movement.quantity * movement.price).toFixed(2)}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Movement functions
+        function openMovementModal() {
+            const modal = document.getElementById('movementModal');
+            populateMovementSelects();
+            modal.classList.remove('hidden');
+        }
+
+        function closeMovementModal() {
+            document.getElementById('movementModal').classList.add('hidden');
+            document.getElementById('movementForm').reset();
+        }
+
+        function populateMovementSelects() {
+            // Populate materials select
+            const materialSelect = document.getElementById('movementMaterial');
+            materialSelect.innerHTML = '<option value="">Seleccionar material</option>' +
+                materials.map(material => `<option value="${material.id}">${material.name}</option>`).join('');
+
+            // Populate projects select
+            const projectSelect = document.getElementById('movementProject');
+            projectSelect.innerHTML = '<option value="">Sin proyecto</option>' +
+                projects.filter(project => project.status === 'Activo')
+                    .map(project => `<option value="${project.id}">${project.name}</option>`).join('');
+        }
+
+        document.getElementById('movementForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const movementData = {
+                date: document.getElementById('movementDate').value,
+                materialId: parseInt(document.getElementById('movementMaterial').value),
+                type: document.getElementById('movementType').value,
+                quantity: parseFloat(document.getElementById('movementQuantity').value),
+                price: parseFloat(document.getElementById('movementPrice').value) || 0,
+                projectId: document.getElementById('movementProject').value ? parseInt(document.getElementById('movementProject').value) : null,
+                document: document.getElementById('movementDocument').value,
+                observations: document.getElementById('movementObservations').value
+            };
+
+            // Validate required fields
+            if (!movementData.date || !movementData.materialId || !movementData.type || !movementData.quantity) {
+                alert('Por favor complete todos los campos requeridos');
+                return;
+            }
+
+            const material = materials.find(m => m.id === movementData.materialId);
+            if (!material) {
+                alert('Material no encontrado');
+                return;
+            }
+
+            // Calculate new balance
+            let newBalance = material.stock;
+            if (movementData.type === 'Entrada') {
+                newBalance += movementData.quantity;
+            } else {
+                newBalance -= movementData.quantity;
+                if (newBalance < 0) {
+                    alert('No hay suficiente stock disponible');
+                    return;
+                }
+            }
+
+            // Calculate new average price using weighted average method
+            let newAveragePrice = material.averagePrice;
+            if (movementData.type === 'Entrada' && movementData.price > 0) {
+                const currentValue = material.stock * material.averagePrice;
+                const newValue = movementData.quantity * movementData.price;
+                const totalQuantity = material.stock + movementData.quantity;
+                newAveragePrice = totalQuantity > 0 ? (currentValue + newValue) / totalQuantity : 0;
+            }
+
+            // Update material
+            const materialIndex = materials.findIndex(m => m.id === movementData.materialId);
+            materials[materialIndex].stock = newBalance;
+            materials[materialIndex].averagePrice = newAveragePrice;
+            materials[materialIndex].totalValue = newBalance * newAveragePrice;
+
+            // Add movement
+            const newMovement = {
+                id: Date.now() + Math.random(),
+                ...movementData,
+                balance: newBalance
+            };
+            movements.push(newMovement);
+
+            saveData();
+            updateInventoryTable();
+            updateKardexTable();
+            updateDashboard();
+            closeMovementModal();
+            alert('Movimiento registrado correctamente');
+        });
+
+        // Company data functions
+        function loadCompanyData() {
+            if (Object.keys(companyData).length > 0) {
+                document.getElementById('companyName').value = companyData.name || '';
+                document.getElementById('companyNIT').value = companyData.nit || '';
+                document.getElementById('companyAddress').value = companyData.address || '';
+                document.getElementById('companyCity').value = companyData.city || '';
+                document.getElementById('companyPhone').value = companyData.phone || '';
+                document.getElementById('companyEmail').value = companyData.email || '';
+                document.getElementById('companyWebsite').value = companyData.website || '';
+            }
+        }
+
+        document.getElementById('companyForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            companyData = {
+                name: document.getElementById('companyName').value,
+                nit: document.getElementById('companyNIT').value,
+                address: document.getElementById('companyAddress').value,
+                city: document.getElementById('companyCity').value,
+                phone: document.getElementById('companyPhone').value,
+                email: document.getElementById('companyEmail').value,
+                website: document.getElementById('companyWebsite').value
+            };
+
+            saveData();
+            alert('Datos de la empresa guardados correctamente');
+        });
+
+        // Report functions
+        function generateInventoryReport(format) {
+            if (format === 'pdf') {
+                generateInventoryPDF();
+            } else if (format === 'excel') {
+                generateInventoryExcel();
+            }
+        }
+
+        function generateInventoryPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            // Header
+            doc.setFontSize(16);
+            doc.text('REPORTE DE INVENTARIO', 105, 20, { align: 'center' });
+            doc.setFontSize(12);
+            doc.text(companyData.name || 'CONSTRUCTORA BOLIVIA', 105, 30, { align: 'center' });
+            doc.text(`Fecha: ${new Date().toLocaleDateString('es-BO')}`, 105, 40, { align: 'center' });
+
+            // Table headers
+            const headers = ['Código', 'Material', 'Categoría', 'Unidad', 'Stock', 'Precio Prom.', 'Valor Total'];
+            let yPos = 60;
+
+            doc.setFontSize(10);
+            headers.forEach((header, index) => {
+                doc.text(header, 15 + (index * 25), yPos);
+            });
+
+            yPos += 10;
+            doc.line(15, yPos - 5, 195, yPos - 5);
+
+            // Table data
+            materials.forEach((material, index) => {
+                if (yPos > 280) {
+                    doc.addPage();
+                    yPos = 20;
+                }
+
+                doc.text(material.code, 15, yPos);
+                doc.text(material.name.substring(0, 15), 40, yPos);
+                doc.text(material.category, 65, yPos);
+                doc.text(material.unit, 90, yPos);
+                doc.text(material.stock.toString(), 115, yPos);
+                doc.text(`Bs. ${material.averagePrice.toFixed(2)}`, 140, yPos);
+                doc.text(`Bs. ${material.totalValue.toFixed(2)}`, 165, yPos);
+
+                yPos += 8;
+            });
+
+            // Total
+            const totalValue = materials.reduce((sum, material) => sum + material.totalValue, 0);
+            doc.line(15, yPos, 195, yPos);
+            yPos += 10;
+            doc.setFontSize(12);
+            doc.text(`VALOR TOTAL DEL INVENTARIO: Bs. ${totalValue.toFixed(2)}`, 105, yPos, { align: 'center' });
+
+            doc.save('reporte-inventario.pdf');
+        }
+
+        function generateInventoryExcel() {
+            const ws_data = [
+                ['REPORTE DE INVENTARIO'],
+                [companyData.name || 'CONSTRUCTORA BOLIVIA'],
+                [`Fecha: ${new Date().toLocaleDateString('es-BO')}`],
+                [],
+                ['Código', 'Material', 'Categoría', 'Unidad', 'Stock', 'Precio Promedio', 'Valor Total']
+            ];
+
+            materials.forEach(material => {
+                ws_data.push([
+                    material.code,
+                    material.name,
+                    material.category,
+                    material.unit,
+                    material.stock,
+                    material.averagePrice,
+                    material.totalValue
+                ]);
+            });
+
+            const totalValue = materials.reduce((sum, material) => sum + material.totalValue, 0);
+            ws_data.push([]);
+            ws_data.push(['', '', '', '', '', 'TOTAL:', totalValue]);
+
+            const ws = XLSX.utils.aoa_to_sheet(ws_data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Inventario');
+
+            XLSX.writeFile(wb, 'reporte-inventario.xlsx');
+        }
+
+        function generateKardexReport(format) {
+            if (format === 'pdf') {
+                generateKardexPDF();
+            } else if (format === 'excel') {
+                generateKardexExcel();
+            }
+        }
+
+        function generateKardexPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('landscape');
+
+            // Header
+            doc.setFontSize(16);
+            doc.text('REPORTE KARDEX', 150, 20, { align: 'center' });
+            doc.setFontSize(12);
+            doc.text(companyData.name || 'CONSTRUCTORA BOLIVIA', 150, 30, { align: 'center' });
+            doc.text(`Fecha: ${new Date().toLocaleDateString('es-BO')}`, 150, 40, { align: 'center' });
+
+            // Table headers
+            const headers = ['Fecha', 'Material', 'Tipo', 'Documento', 'Entrada', 'Salida', 'Saldo', 'Precio', 'Valor'];
+            let yPos = 60;
+
+            doc.setFontSize(8);
+            headers.forEach((header, index) => {
+                doc.text(header, 15 + (index * 30), yPos);
+            });
+
+            yPos += 10;
+            doc.line(15, yPos - 5, 285, yPos - 5);
+
+            // Table data
+            const sortedMovements = movements.sort((a, b) => new Date(a.date) - new Date(b.date));
+            
+            sortedMovements.forEach((movement, index) => {
+                if (yPos > 190) {
+                    doc.addPage('landscape');
+                    yPos = 20;
+                }
+
+                const material = materials.find(m => m.id === movement.materialId);
+                
+                doc.text(formatDate(movement.date), 15, yPos);
+                doc.text((material ? material.name : 'N/A').substring(0, 12), 45, yPos);
+                doc.text(movement.type, 75, yPos);
+                doc.text((movement.document || '').substring(0, 10), 105, yPos);
+                doc.text(movement.type === 'Entrada' ? movement.quantity.toString() : '', 135, yPos);
+                doc.text(movement.type === 'Salida' ? movement.quantity.toString() : '', 165, yPos);
+                doc.text(movement.balance.toString(), 195, yPos);
+                doc.text(movement.price.toFixed(2), 225, yPos);
+                doc.text((movement.quantity * movement.price).toFixed(2), 255, yPos);
+
+                yPos += 8;
+            });
+
+            doc.save('reporte-kardex.pdf');
+        }
+
+        function generateKardexExcel() {
+            const ws_data = [
+                ['REPORTE KARDEX'],
+                [companyData.name || 'CONSTRUCTORA BOLIVIA'],
+                [`Fecha: ${new Date().toLocaleDateString('es-BO')}`],
+                [],
+                ['Fecha', 'Material', 'Tipo', 'Documento', 'Entrada', 'Salida', 'Saldo', 'Precio Unitario', 'Valor Total']
+            ];
+
+            const sortedMovements = movements.sort((a, b) => new Date(a.date) - new Date(b.date));
+            
+            sortedMovements.forEach(movement => {
+                const material = materials.find(m => m.id === movement.materialId);
+                ws_data.push([
+                    formatDate(movement.date),
+                    material ? material.name : 'Material eliminado',
+                    movement.type,
+                    movement.document || '',
+                    movement.type === 'Entrada' ? movement.quantity : '',
+                    movement.type === 'Salida' ? movement.quantity : '',
+                    movement.balance,
+                    movement.price,
+                    movement.quantity * movement.price
+                ]);
+            });
+
+            const ws = XLSX.utils.aoa_to_sheet(ws_data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Kardex');
+
+            XLSX.writeFile(wb, 'reporte-kardex.xlsx');
+        }
+
+        function generateProjectsReport(format) {
+            if (format === 'pdf') {
+                generateProjectsPDF();
+            } else if (format === 'excel') {
+                generateProjectsExcel();
+            }
+        }
+
+        function generateProjectsPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+
+            // Header
+            doc.setFontSize(16);
+            doc.text('REPORTE DE PROYECTOS', 105, 20, { align: 'center' });
+            doc.setFontSize(12);
+            doc.text(companyData.name || 'CONSTRUCTORA BOLIVIA', 105, 30, { align: 'center' });
+            doc.text(`Fecha: ${new Date().toLocaleDateString('es-BO')}`, 105, 40, { align: 'center' });
+
+            // Table headers
+            const headers = ['Código', 'Proyecto', 'Cliente', 'Estado', 'Presupuesto'];
+            let yPos = 60;
+
+            doc.setFontSize(10);
+            headers.forEach((header, index) => {
+                doc.text(header, 15 + (index * 35), yPos);
+            });
+
+            yPos += 10;
+            doc.line(15, yPos - 5, 195, yPos - 5);
+
+            // Table data
+            projects.forEach((project, index) => {
+                if (yPos > 280) {
+                    doc.addPage();
+                    yPos = 20;
+                }
+
+                doc.text(project.code, 15, yPos);
+                doc.text(project.name.substring(0, 20), 50, yPos);
+                doc.text(project.client.substring(0, 15), 85, yPos);
+                doc.text(project.status, 120, yPos);
+                doc.text(`Bs. ${project.budget.toFixed(2)}`, 155, yPos);
+
+                yPos += 8;
+            });
+
+            doc.save('reporte-proyectos.pdf');
+        }
+
+        function generateProjectsExcel() {
+            const ws_data = [
+                ['REPORTE DE PROYECTOS'],
+                [companyData.name || 'CONSTRUCTORA BOLIVIA'],
+                [`Fecha: ${new Date().toLocaleDateString('es-BO')}`],
+                [],
+                ['Código', 'Nombre', 'Cliente', 'Ubicación', 'Fecha Inicio', 'Estado', 'Presupuesto', 'Descripción']
+            ];
+
+            projects.forEach(project => {
+                ws_data.push([
+                    project.code,
+                    project.name,
+                    project.client,
+                    project.location,
+                    formatDate(project.startDate),
+                    project.status,
+                    project.budget,
+                    project.description
+                ]);
+            });
+
+            const ws = XLSX.utils.aoa_to_sheet(ws_data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Proyectos');
+
+            XLSX.writeFile(wb, 'reporte-proyectos.xlsx');
+        }
+
+        function exportKardex() {
+            generateKardexExcel();
+        }
+
+        // Utility functions
+        function formatDate(dateString) {
+            if (!dateString) return '';
+            const date = new Date(dateString + 'T00:00:00');
+            return date.toLocaleDateString('es-BO');
+        }
+
+        function formatCurrency(amount) {
+            return `Bs. ${amount.toFixed(2)}`;
+        }
+
+        // Initialize search functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            const searchInput = document.getElementById('searchMaterials');
+            if (searchInput) {
+                searchInput.addEventListener('input', updateInventoryTable);
+            }
+
+            const categoryFilter = document.getElementById('categoryFilter');
+            if (categoryFilter) {
+                categoryFilter.addEventListener('change', updateInventoryTable);
+            }
+        });
+    </script>
+</body>
+</html>
+
